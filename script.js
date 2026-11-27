@@ -1,34 +1,3 @@
-/* ── Custom cursor ── */
-const cursor = document.getElementById('cursor');
-const ring = document.getElementById('cursorRing');
-let mx = 0, my = 0, rx = 0, ry = 0;
-
-document.addEventListener('mousemove', e => {
-    mx = e.clientX; my = e.clientY;
-    cursor.style.left = mx + 'px';
-    cursor.style.top = my + 'px';
-});
-
-function animRing() {
-    rx += (mx - rx) * 0.12;
-    ry += (my - ry) * 0.12;
-    ring.style.left = rx + 'px';
-    ring.style.top = ry + 'px';
-    requestAnimationFrame(animRing);
-}
-animRing();
-
-document.querySelectorAll('a, button, .proj-card, .exp-item, .skill-tag').forEach(el => {
-    el.addEventListener('mouseenter', () => {
-        cursor.style.width = '14px'; cursor.style.height = '14px';
-        ring.style.width = '48px'; ring.style.height = '48px';
-    });
-    el.addEventListener('mouseleave', () => {
-        cursor.style.width = '8px'; cursor.style.height = '8px';
-        ring.style.width = '32px'; ring.style.height = '32px';
-    });
-});
-
 /* ── Scroll reveal ── */
 const revealObserver = new IntersectionObserver(entries => {
     entries.forEach(entry => {
@@ -41,22 +10,51 @@ document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
 
 // Stagger grid children
 document.querySelectorAll(
-    '.proj-grid .reveal, .exp-grid .reveal, .skills-grid .reveal, .ongoing-grid .reveal'
+    '.proj-grid .reveal, .exp-grid .reveal, .skills-grid .reveal'
 ).forEach((el, i) => {
     el.style.transitionDelay = (i * 80) + 'ms';
 });
 
-/* ── Progress bars ── */
-const progressObserver = new IntersectionObserver(entries => {
-    entries.forEach(entry => {
-        if (entry.isIntersecting)
-            entry.target.querySelectorAll('.progress-fill').forEach(bar => {
-                bar.style.width = bar.dataset.width + '%';
-            });
-    });
-}, { threshold: 0.3 });
+/* ── Years of experience (computed from the dates in Work Experience) ── */
+const MONTHS = {
+    jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
+    jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11
+};
 
-document.querySelectorAll('.ongoing-card').forEach(c => progressObserver.observe(c));
+function parseMonthYear(text) {
+    const match = text.trim().match(/([A-Za-z]+)\s*,?\s*(\d{4})/);
+    if (!match) return null;
+    const month = MONTHS[match[1].slice(0, 3).toLowerCase()];
+    if (month === undefined) return null;
+    return new Date(Number(match[2]), month, 1);
+}
+
+const jobRanges = [...document.querySelectorAll('.exp-date')].map(el => {
+    const [startText, endText] = el.textContent.split(/[—–]/).map(s => s.trim());
+    const start = parseMonthYear(startText);
+    if (!start) return null;
+
+    let end;
+    if (!endText) {
+        // a single month (freelance / one-off role)
+        end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
+    } else if (/present/i.test(endText)) {
+        end = new Date();
+    } else {
+        const parsed = parseMonthYear(endText);
+        // a month/year end date means the end of that month
+        end = parsed ? new Date(parsed.getFullYear(), parsed.getMonth() + 1, 1) : new Date();
+    }
+    return { start, end };
+}).filter(Boolean);
+
+const yoeEl = document.getElementById('yoe-value');
+if (yoeEl && jobRanges.length) {
+    const earliest = new Date(Math.min(...jobRanges.map(r => r.start)));
+    const latest = new Date(Math.max(...jobRanges.map(r => r.end)));
+    const years = (latest - earliest) / 31557600000; // 365.25 days in ms
+    yoeEl.textContent = years.toFixed(1);
+}
 
 /* ── Active nav on scroll ── */
 const sections = document.querySelectorAll('section[id]');
